@@ -28,3 +28,21 @@ def test_black_cabinet_prompt_discourages_wood_and_brown_cabinets():
     assert "brown cabinets" in negative_prompt
     assert "natural wood grain cabinet fronts" in negative_prompt
     assert "raised panel shaker doors" in negative_prompt
+
+
+def test_txt2img_workflow_uses_given_negative_prompt():
+    negative = f"{workflows.NEGATIVE_PROMPT}, {workflows.LAYOUT_NEGATIVES['lineal']}"
+    workflow = workflows.get_txt2img_workflow("modern kitchen", negative)
+
+    negative_prompt = workflow["7"]["inputs"]["text"]
+    assert negative_prompt.startswith(workflows.NEGATIVE_PROMPT)
+    assert "L-shaped kitchen, U-shaped kitchen, island" in negative_prompt
+
+
+def test_txt2img_black_cabinet_negatives_extend_layout_negatives():
+    negative = f"{workflows.NEGATIVE_PROMPT}, {workflows.LAYOUT_NEGATIVES['isla']}"
+    workflow = workflows.get_txt2img_workflow("kitchen, black cabinets", negative)
+
+    negative_prompt = workflow["7"]["inputs"]["text"]
+    assert "L-shaped kitchen, U-shaped kitchen, single wall" in negative_prompt
+    assert "brown cabinets" in negative_prompt

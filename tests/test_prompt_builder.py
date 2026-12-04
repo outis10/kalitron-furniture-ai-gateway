@@ -133,3 +133,61 @@ def test_build_prompt_from_chat_extracts_gloss_black_finish_from_brief():
     assert "l-shaped kitchen layout" in positive
     assert "high gloss black melamine cabinet finish" in positive
     assert "reflective deep black flat surfaces" in positive
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "layout, banned",
+    [
+        ("lineal", ["l-shaped kitchen", "u-shaped kitchen", "island", "peninsula", "corner cabinets"]),
+        ("galley", ["l-shaped kitchen", "u-shaped kitchen", "island"]),
+        ("l-shaped", ["u-shaped kitchen", "island", "single wall", "galley"]),
+        ("En L", ["u-shaped kitchen", "island", "single wall", "galley"]),
+        ("isla", ["l-shaped kitchen", "u-shaped kitchen", "single wall", "galley"]),
+    ],
+)
+async def test_build_prompt_from_chat_adds_layout_negatives(layout, banned):
+    result = await build_prompt_from_chat([], style="moderno", layout=layout)
+
+    negative = result["negative"].lower()
+    assert negative.startswith(NEGATIVE_PROMPT)
+    for term in banned:
+        assert term in negative
+
+
+@pytest.mark.asyncio
+async def test_build_prompt_from_chat_lineal_is_single_wall():
+    result = await build_prompt_from_chat([], style="moderno", layout="lineal")
+
+    positive = result["positive"].lower()
+    assert "single-wall" in positive
+    assert "parallel" not in positive
+
+
+@pytest.mark.asyncio
+async def test_build_prompt_from_chat_without_layout_keeps_default_negative():
+    result = await build_prompt_from_chat([], style="moderno")
+
+    assert result["negative"] == NEGATIVE_PROMPT
+
+
+@pytest.mark.asyncio
+async def test_build_prompt_from_chat_closet_layout_has_no_kitchen_negatives():
+    result = await build_prompt_from_chat([], style="minimalista", layout="lineal", project_type="CLOSET")
+
+    assert result["negative"] == NEGATIVE_PROMPT
+
+
+def test_build_prompt_from_chat_adds_layout_negatives_from_brief():
+    brief = """
+    • Tipo de proyecto: Cocina
+    • Distribución: Lineal
+    """
+
+    async def run_test():
+        with patch("app.services.llm_service._translate_design_brief", new=AsyncMock(return_value="single-wall galley kitchen layout")):
+            return await build_prompt_from_chat([], style="moderno", design_brief=brief)
+
+    result = asyncio.run(run_test())
+
+    assert "u-shaped kitchen" in result["negative"].lower()

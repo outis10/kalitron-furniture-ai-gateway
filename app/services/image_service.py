@@ -99,15 +99,20 @@ async def generate_kitchen_concept(
     session_id: str,
     positive_prompt: str,
     client_image_b64: str | None = None,
+    negative_prompt: str = workflows.NEGATIVE_PROMPT,
 ) -> dict:
-    """Orchestrate image generation and return a dict with image_url, prompt_used, pipeline."""
+    """Orchestrate image generation and return a dict with image_url, prompt_used, pipeline.
+
+    negative_prompt is only used by txt2img: with a client photo, ControlNet Canny
+    already takes the structure from the photo.
+    """
     start = time.monotonic()
 
     if client_image_b64:
         image_url, prompt_used = await _run_img2img(client_image_b64, positive_prompt, session_id)
         pipeline = "img2img"
     else:
-        image_url, prompt_used = await _run_txt2img(positive_prompt, session_id)
+        image_url, prompt_used = await _run_txt2img(positive_prompt, session_id, negative_prompt)
         pipeline = "txt2img"
 
     elapsed = time.monotonic() - start
@@ -127,8 +132,10 @@ async def _run_img2img(image_b64: str, positive_prompt: str, session_id: str) ->
     return url, workflow["6"]["inputs"]["text"]
 
 
-async def _run_txt2img(positive_prompt: str, session_id: str) -> tuple[str, str]:
-    workflow = workflows.get_txt2img_workflow(positive_prompt)
+async def _run_txt2img(
+    positive_prompt: str, session_id: str, negative_prompt: str = workflows.NEGATIVE_PROMPT
+) -> tuple[str, str]:
+    workflow = workflows.get_txt2img_workflow(positive_prompt, negative_prompt)
     prompt_id = await _queue_comfyui_prompt(workflow)
     image_data = await _wait_for_result(prompt_id, output_node="11")
     url = await save_image(image_data, session_id=session_id, image_type="txt2img")

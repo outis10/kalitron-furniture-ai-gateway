@@ -43,7 +43,7 @@ async def generate_image(payload: GenerateRequest) -> GenerateResponse:
         len(payload.design_brief) if payload.design_brief else 0,
     )
     try:
-        positive_prompt, _ = await llm_service.build_image_prompt(
+        positive_prompt, negative_prompt = await llm_service.build_image_prompt(
             session_id=payload.session_id,
             style=payload.style,
             layout=payload.layout,
@@ -56,6 +56,7 @@ async def generate_image(payload: GenerateRequest) -> GenerateResponse:
             session_id=payload.session_id,
             positive_prompt=positive_prompt,
             client_image_b64=payload.client_image_b64,
+            negative_prompt=negative_prompt,
         )
         return GenerateResponse(session_id=payload.session_id, **result)
     except TimeoutError:

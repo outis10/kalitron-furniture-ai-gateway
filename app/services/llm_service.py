@@ -8,6 +8,7 @@ from app.services.workflows import (
     FINISH_DETAILS,
     CLOSET_LAYOUT_DETAILS,
     LAYOUT_DETAILS,
+    LAYOUT_NEGATIVES,
     NEGATIVE_PROMPT,
     PROMPT_SUFFIX,
     PROJECT_STYLE_PROMPTS,
@@ -170,10 +171,15 @@ async def build_prompt_from_chat(
         effective_layout = effective_layout or extracted_layout
         effective_finish = effective_finish or extracted_finish
 
+    negative = NEGATIVE_PROMPT
     if effective_layout:
         detail = layout_details_for_project(project_key).get(effective_layout.lower())
         if detail:
             extra.append(detail)
+        if project_key != "CLOSET":
+            layout_negative = LAYOUT_NEGATIVES.get(effective_layout.lower())
+            if layout_negative:
+                negative = f"{NEGATIVE_PROMPT}, {layout_negative}"
 
     if effective_finish:
         detail = FINISH_DETAILS.get(effective_finish.lower())
@@ -190,7 +196,7 @@ async def build_prompt_from_chat(
         extra.append(await _translate_design_brief(design_brief, project_key))
 
     positive = f"{base}, {', '.join(extra)}, {PROMPT_SUFFIX}" if extra else f"{base}, {PROMPT_SUFFIX}"
-    return {"positive": positive, "negative": NEGATIVE_PROMPT, "style_key": style_key}
+    return {"positive": positive, "negative": negative, "style_key": style_key}
 
 
 async def build_image_prompt(

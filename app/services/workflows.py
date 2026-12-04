@@ -54,9 +54,24 @@ LAYOUT_DETAILS: dict[str, str] = {
     "u-shaped": "U-shaped kitchen with wraparound countertops and ample cabinet space",
     "en u": "U-shaped kitchen with wraparound countertops and ample cabinet space",
     "galley": "galley kitchen with parallel countertops and streamlined workflow",
-    "lineal": "galley kitchen with parallel countertops and streamlined workflow",
+    "lineal": "single-wall galley kitchen layout, all cabinets and appliances along one straight wall",
     "island": "open kitchen with central island, extra prep space and breakfast seating",
     "isla": "open kitchen with central island, extra prep space and breakfast seating",
+}
+
+# Interim layout enforcement for txt2img (#22): with no reference image SDXL has no
+# structural anchor, so steer it away from the competing kitchen layouts.
+_LINEAL_NEGATIVE = "L-shaped kitchen, U-shaped kitchen, island, peninsula, corner cabinets"
+_L_SHAPED_NEGATIVE = "U-shaped kitchen, island, single wall, galley"
+_ISLAND_NEGATIVE = "L-shaped kitchen, U-shaped kitchen, single wall, galley"
+
+LAYOUT_NEGATIVES: dict[str, str] = {
+    "lineal": _LINEAL_NEGATIVE,
+    "galley": _LINEAL_NEGATIVE,
+    "l-shaped": _L_SHAPED_NEGATIVE,
+    "en l": _L_SHAPED_NEGATIVE,
+    "isla": _ISLAND_NEGATIVE,
+    "island": _ISLAND_NEGATIVE,
 }
 
 CLOSET_LAYOUT_DETAILS: dict[str, str] = {
@@ -130,22 +145,25 @@ def get_img2img_workflow(full_positive_prompt: str, image_filename: str) -> dict
     return workflow
 
 
-def get_txt2img_workflow(full_positive_prompt: str) -> dict:
-    """Return a ready-to-submit txt2img workflow. full_positive_prompt is used as-is."""
+def get_txt2img_workflow(full_positive_prompt: str, negative_prompt: str = NEGATIVE_PROMPT) -> dict:
+    """Return a ready-to-submit txt2img workflow. full_positive_prompt is used as-is.
+
+    negative_prompt is the base negative prompt (e.g. with layout negatives added).
+    """
     workflow = deepcopy(TXT2IMG_WORKFLOW)
     workflow["6"]["inputs"]["text"] = full_positive_prompt
-    workflow["7"]["inputs"]["text"] = negative_prompt_for(full_positive_prompt)
+    workflow["7"]["inputs"]["text"] = negative_prompt_for(full_positive_prompt, negative_prompt)
     return workflow
 
 
-def negative_prompt_for(full_positive_prompt: str) -> str:
+def negative_prompt_for(full_positive_prompt: str, base_negative: str = NEGATIVE_PROMPT) -> str:
     """Strengthen the negative prompt when the brief asks for black cabinets."""
     prompt_lower = full_positive_prompt.lower()
     black_requested = "black cabinet" in prompt_lower or "all-black" in prompt_lower or "deep black" in prompt_lower
     if not black_requested:
-        return NEGATIVE_PROMPT
+        return base_negative
 
     return (
-        f"{NEGATIVE_PROMPT}, brown cabinets, honey oak cabinets, orange wood cabinets, "
+        f"{base_negative}, brown cabinets, honey oak cabinets, orange wood cabinets, "
         "natural wood grain cabinet fronts, stained wood cabinet fronts, raised panel shaker doors"
     )
